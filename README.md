@@ -13,7 +13,11 @@ Built on the x402 v2 stack (`@x402/express` 2.35, `@x402/core`, `@x402/evm`, Exp
 | `GET /` | free | Service metadata, pricing block, limits, example request |
 | `GET /health` | free | `{ "ok": true }` |
 | `GET /v1/rules` | free | Rule catalogue |
+| `GET /openapi.json` | free | OpenAPI 3.1 discovery contract (`x-payment-info` on `/v1/scan`) read by x402scan |
+| `GET /.well-known/x402` | free | Flat resource manifest (`resources` array of absolute 402 URLs) |
 | `POST /v1/scan` | 0.01 USDC (Base) | Lint 1–20 files; returns findings with file/line/rule/level/match |
+
+**Listed on x402scan** (registered 2026-12-28): [x402scan server page](https://www.x402scan.com/server/63d80bdf-3cbe-4bb3-a439-c8041c44d3fb) · merchant page [tryponcho.com/m/ai-million-scan.onrender.com](https://tryponcho.com/m/ai-million-scan.onrender.com). Registration result: "Successfully registered 1 of 1 resources".
 
 Request:
 
