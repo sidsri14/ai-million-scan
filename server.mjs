@@ -27,9 +27,10 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1); // Render terminates TLS; trust X-Forwarded-Proto so URLs stay https
 app.use(express.json({ limit: "1mb" }));
 
-// Canonical method guard: only POST is allowed on the paid route.
+// Canonical method guard: /v1/scan answers POST (the paid call) and GET (the
+// x402 challenge for liveness probes). Everything else is 405.
 app.use((req, res, next) => {
-  if (req.path === "/v1/scan" && req.method !== "POST") {
+  if (req.path === "/v1/scan" && req.method !== "POST" && req.method !== "GET") {
     return res.status(405).json({ error: "method_not_allowed", detail: "use POST /v1/scan" });
   }
   return next();
@@ -190,22 +191,33 @@ app.get("/v1/rules", (_req, res) => {
 const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient(facilitator))
   .register(NETWORK, new ExactEvmScheme());
 
+function scanAccepts() {
+  return {
+    scheme: "exact",
+    network: NETWORK,
+    payTo: PAY_TO,
+    price: {
+      amount: PRICE_ATOMIC,
+      asset: USDC_BASE,
+      extra: { name: "USD Coin", version: "2" },
+    },
+    maxTimeoutSeconds: 60,
+  };
+}
+
 app.use(
   paymentMiddleware(
     {
-      [`POST /v1/scan`]: {
-        accepts: {
-          scheme: "exact",
-          network: NETWORK,
-          payTo: PAY_TO,
-          price: {
-            amount: PRICE_ATOMIC,
-            asset: USDC_BASE,
-            extra: { name: "USD Coin", version: "2" },
-          },
-          maxTimeoutSeconds: 60,
-        },
+      "POST /v1/scan": {
+        accepts: scanAccepts(),
         description: "Scan agent instruction files for prompt injection, exfiltration and hidden-Unicode patterns",
+        mimeType: "application/json",
+      },
+      // GET carries no input. It exists so crawlers and liveness probes that
+      // only issue GET see the same x402 challenge instead of a 405.
+      "GET /v1/scan": {
+        accepts: scanAccepts(),
+        description: "Same paid scan resource as POST /v1/scan; send the JSON body with POST",
         mimeType: "application/json",
       },
     },
@@ -218,6 +230,13 @@ app.post("/v1/scan", (req, res) => {
   if (!check.ok) return res.status(400).json({ error: "invalid_request", detail: check.error });
   const result = scanFiles(check.files);
   return res.json({ ...result, paid_by: req.payer ?? null });
+});
+
+app.get("/v1/scan", (req, res) => {
+  res.json({
+    hint: "GET /v1/scan carries no input. Send POST /v1/scan with {\"text\":\"...\"} or {\"files\":[{\"name\":\"SKILL.md\",\"text\":\"...\"}]}.",
+    schema: `${publicBase(req)}/openapi.json`,
+  });
 });
 
 app.use((_req, res) => res.status(404).json({ error: "not_found" }));
