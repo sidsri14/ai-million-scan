@@ -59,6 +59,34 @@ app.get("/", (req, res) => {
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
+// x402scan (and other crawlers) read this manifest and probe each resource.
+// "resources" must be a flat array of absolute URLs that answer 402 before validating input.
+app.get("/.well-known/x402", (req, res) => {
+  const resource = `${publicBase(req)}/v1/scan`;
+  res.json({
+    version: 1,
+    resources: [resource],
+    endpoints: [
+      {
+        resource,
+        method: "POST",
+        description: "Scan agent instruction files (SKILL.md, AGENTS.md, CLAUDE.md) for prompt injection, exfiltration and hidden-Unicode patterns",
+        accepts: [
+          {
+            scheme: "exact",
+            network: NETWORK,
+            amount: PRICE_ATOMIC,
+            asset: USDC_BASE,
+            payTo: PAY_TO,
+            maxTimeoutSeconds: 60,
+            extra: { name: "USD Coin", version: "2" },
+          },
+        ],
+      },
+    ],
+  });
+});
+
 app.get("/v1/rules", (_req, res) => {
   res.json({
     rules: RULES.map((r) => ({ id: r.id, level: r.level, why: r.why })),
