@@ -43,6 +43,39 @@ or `{ "name": "SKILL.md", "text": "…" }`. Limits: ≤20 files, ≤100,000 char
 
 Unpaid `POST /v1/scan` returns HTTP 402 with a base64 `PAYMENT-REQUIRED` header containing the x402 v2 requirements (network `eip155:8453`, asset `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, amount `10000`, payTo `0x21a9…2c39`). A client with an x402-capable fetch wrapper signs an EIP-3009 authorization, retries with the payment header, and the middleware verifies and settles through the facilitator before the handler runs.
 
+## Pay in one command (buyer demo)
+
+`examples/paid-call.mjs` is a buyer-side x402 client (`@x402/fetch` 2.35 + `ExactEvmScheme` on Base, dev dependency). One command, no other setup:
+
+```powershell
+# free: inspect the live 402 terms, no key needed
+node examples/paid-call.mjs --dry-run
+
+# paid: point a disposable wallet (USDC on Base only; the facilitator submits the transfer) at it
+$env:BUYER_PRIVATE_KEY = '0x<64-hex private key>'
+node examples/paid-call.mjs
+```
+
+Verified 2026-12-28 against the live endpoint:
+
+```
+$ node examples/paid-call.mjs --dry-run          # exit 0
+unpaid probe https://ai-million-scan.onrender.com/v1/scan -> HTTP 402
+{
+  "x402Version": 2,
+  "resource": "https://ai-million-scan.onrender.com/v1/scan",
+  "price_atomic_usdc": "10000",
+  "price_usd": 0.01,
+  "network": "eip155:8453",
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "payTo": "0x21a9Ef2332c0FbE9a81717dC9FBe51C8b6Ee2c39",
+  "scheme": "exact",
+  "extensions": ["bazaar"]
+}
+```
+
+Paid path exercised with an unfunded random wallet (signed the authorization, retried through the middleware/facilitator, no funds moved): `HTTP 402 {"error":"invalid_exact_evm_insufficient_balance"}` — the full 402 → sign → verify loop runs; a funded wallet clears the balance check and receives `200` plus the findings JSON. Options: `--url`, `--text`, `--file`, `--name`. The key is read from `BUYER_PRIVATE_KEY` and never printed or stored; never commit a funded key.
+
 ## Run locally (verified 2026-12-28)
 
 ```powershell
