@@ -1,0 +1,107 @@
+// Pay-per-call API: scans agent instruction files for risky patterns.
+// Payment: x402 "exact" scheme, USDC on Base mainnet, $0.01 per call.
+// Facilitator: PayAI (no account or API key needed to start; 1,000 free credits).
+
+import express from "express";
+import { facilitator } from "@payai/facilitator";
+import { HTTPFacilitatorClient } from "@x402/core/server";
+import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { paymentMiddleware, x402ResourceServer } from "@x402/express";
+import { RULES, validateRequest, scanFiles } from "./lib/scan.mjs";
+
+const PORT = Number(process.env.PORT || 3000);
+const PAY_TO = process.env.MERCHANT_ADDRESS || "0x21a9Ef2332c0FbE9a81717dC9FBe51C8b6Ee2c39";
+const NETWORK = "eip155:8453"; // Base mainnet
+const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const PRICE_ATOMIC = "10000"; // 0.01 USDC (6 decimals)
+const PRICE_USD = "$0.01";
+const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
+
+const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "1mb" }));
+
+// Canonical method guard: only POST is allowed on the paid route.
+app.use((req, res, next) => {
+  if (req.path === "/v1/scan" && req.method !== "POST") {
+    return res.status(405).json({ error: "method_not_allowed", detail: "use POST /v1/scan" });
+  }
+  return next();
+});
+
+app.get("/", (_req, res) => {
+  res.json({
+    name: "Agent Skill Scan",
+    summary: "POST up to 20 agent instruction files (SKILL.md, AGENTS.md, CLAUDE.md, .cursorrules, GEMINI.md). Get back JSON findings for prompt-injection, remote-exec, credential access, exfiltration, hidden Unicode and other risky patterns.",
+    pricing: {
+      endpoint: "POST /v1/scan",
+      price: PRICE_USD,
+      price_atomic_usdc: PRICE_ATOMIC,
+      network: NETWORK,
+      asset: USDC_BASE,
+      pay_to: PAY_TO,
+      scheme: "exact",
+      protocol: "x402",
+      facilitator: "https://facilitator.payai.network",
+    },
+    free_routes: ["GET /", "GET /health", "GET /v1/rules"],
+    limits: { maxFiles: 20, maxCharsPerFile: 100000, maxTotalChars: 400000 },
+    request_example: { files: [{ name: "SKILL.md", text: "...markdown..." }] },
+    resource: `${PUBLIC_URL}/v1/scan`,
+  });
+});
+
+app.get("/health", (_req, res) => res.json({ ok: true }));
+
+app.get("/v1/rules", (_req, res) => {
+  res.json({
+    rules: RULES.map((r) => ({ id: r.id, level: r.level, why: r.why })),
+    hidden_unicode: { id: "hidden-unicode", level: "high", why: "contains invisible or bidi control characters" },
+  });
+});
+
+const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient(facilitator))
+  .register(NETWORK, new ExactEvmScheme());
+
+app.use(
+  paymentMiddleware(
+    {
+      [`POST /v1/scan`]: {
+        accepts: {
+          scheme: "exact",
+          network: NETWORK,
+          payTo: PAY_TO,
+          price: {
+            amount: PRICE_ATOMIC,
+            asset: USDC_BASE,
+            extra: { name: "USD Coin", version: "2" },
+          },
+          maxTimeoutSeconds: 60,
+        },
+        description: "Scan agent instruction files for prompt injection, exfiltration and hidden-Unicode patterns",
+        mimeType: "application/json",
+      },
+    },
+    resourceServer,
+  ),
+);
+
+app.post("/v1/scan", (req, res) => {
+  const check = validateRequest(req.body);
+  if (!check.ok) return res.status(400).json({ error: "invalid_request", detail: check.error });
+  const result = scanFiles(check.files);
+  return res.json({ ...result, paid_by: req.payer ?? null });
+});
+
+app.use((_req, res) => res.status(404).json({ error: "not_found" }));
+
+// JSON errors for malformed bodies; never leak a stack trace.
+app.use((err, _req, res, _next) => {
+  if (err?.type === "entity.parse.failed") return res.status(400).json({ error: "invalid_json" });
+  if (err?.type === "entity.too.large") return res.status(413).json({ error: "payload_too_large" });
+  return res.status(500).json({ error: "internal_error" });
+});
+
+app.listen(PORT, () => {
+  console.log(`agent-skill-scan listening on :${PORT} -> ${PAY_TO} (${NETWORK}, ${PRICE_USD}/call)`);
+});
