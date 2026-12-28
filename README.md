@@ -25,6 +25,14 @@ Built on the x402 v2 stack (`@x402/express` 2.35, `@x402/core`, `@x402/evm`, Exp
 
 **Listed on 402index.io** (approved via domain verification): service id `634571a0-5adb-4202-b11b-ddcbdc7699db`, status `active`, approval_reason `domain-verified`, protocol x402, method POST, price 0.01 USD, USDC on Base. Registered via `POST https://402index.io/api/v1/register` (201, pending) then claimed the host and served the hash at `/.well-known/402index-verify.txt` (`POST /api/v1/claim/verify` → `{"status":"verified","retroactively_approved":1}`). The claim token is kept locally in `D:\ai-million\402index-claim-2026-12-28.json` and is not in this repo.
 
+**Listed on Agent402** (registered 2026-12-28): `POST https://agent402.tools/api/index/register` with `{"origin":"https://ai-million-scan.onrender.com"}` → `{"listed":true,"seller":{"displayName":"ai-million-scan.onrender.com","toolCount":1,"toolsTotal":1,"networks":["eip155:8453"],"routable":true,"health":1}}`.
+
+**Awesome-list PRs opened** (2026-12-28, both OPEN / MERGEABLE):
+- [NHTanvir/awesome-x402#30](https://github.com/NHTanvir/awesome-x402/pull/30) — one-file entry `entries/agent-skill-scan.toml`; local checks: `python scripts/validate.py entries/agent-skill-scan.toml` → "1 entries checked, 0 problems"; `python scripts/probe.py entries/agent-skill-scan.toml` → "ok: the endpoint asks for payment correctly".
+- [xpaysh/awesome-x402#2883](https://github.com/xpaysh/awesome-x402/pull/2883) — entry under "Agent Verification & Security" (319-star list).
+
+**Bazaar discovery extension** declared on `POST /v1/scan` (deploy `55d842f`): the 402 challenge now carries `extensions.bazaar` with `info.input` (method POST, bodyType json, example body), `info.output` (json example) and `schema` (input/output JSON Schema). Facilitators that catalogue on settlement (Coinbase Bazaar / agentic.market, PayAI's catalog) can index the route from it. PayAI's `/discovery/listing-status?resource=…` returned 404 "No catalog row or recent write outcome exists" before any settled payment — a paid call is what creates that row.
+
 Request:
 
 ```json
@@ -59,7 +67,7 @@ Env: `PORT` (default 3000), `MERCHANT_ADDRESS` (default the wallet above), `PUBL
 - **URL:** https://ai-million-scan.onrender.com
 - **Repo:** https://github.com/sidsri14/ai-million-scan (public)
 - **Host:** Render free web service `ai-million-scan`, Docker runtime, Ohio (US East), free instance (0.1 CPU / 512 MB).
-- **Live since:** 2026-12-28 19:33 IST (commit `52de529`); second deploy 19:35 IST (commit `bb1fb0d`, https resource URLs).
+- **Live since:** 2026-12-28 19:33 IST (commit `52de529`); 19:35 IST (`bb1fb0d`, https resource URLs); 19:37 IST (`b485bbc`, x402 manifest); 19:39 IST (`a2be433`, OpenAPI); 21:06 IST (`92d4f0c`, GET /v1/scan → 402); 21:08 IST (`1fd278b`, 402index verify file); 21:15 IST (`55d842f`, Bazaar discovery extension).
 
 Verified live from outside on 2026-12-28:
 
