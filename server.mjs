@@ -15,10 +15,16 @@ const NETWORK = "eip155:8453"; // Base mainnet
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const PRICE_ATOMIC = "10000"; // 0.01 USDC (6 decimals)
 const PRICE_USD = "$0.01";
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
+
+function publicBase(req) {
+  return process.env.PUBLIC_URL
+    ? process.env.PUBLIC_URL.replace(/\/$/, "")
+    : `${req.protocol}://${req.get("host")}`;
+}
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1); // Render terminates TLS; trust X-Forwarded-Proto so URLs stay https
 app.use(express.json({ limit: "1mb" }));
 
 // Canonical method guard: only POST is allowed on the paid route.
@@ -29,7 +35,7 @@ app.use((req, res, next) => {
   return next();
 });
 
-app.get("/", (_req, res) => {
+app.get("/", (req, res) => {
   res.json({
     name: "Agent Skill Scan",
     summary: "POST up to 20 agent instruction files (SKILL.md, AGENTS.md, CLAUDE.md, .cursorrules, GEMINI.md). Get back JSON findings for prompt-injection, remote-exec, credential access, exfiltration, hidden Unicode and other risky patterns.",
@@ -47,7 +53,7 @@ app.get("/", (_req, res) => {
     free_routes: ["GET /", "GET /health", "GET /v1/rules"],
     limits: { maxFiles: 20, maxCharsPerFile: 100000, maxTotalChars: 400000 },
     request_example: { files: [{ name: "SKILL.md", text: "...markdown..." }] },
-    resource: `${PUBLIC_URL}/v1/scan`,
+    resource: `${publicBase(req)}/v1/scan`,
   });
 });
 
