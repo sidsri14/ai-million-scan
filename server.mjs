@@ -181,6 +181,12 @@ app.get("/openapi.json", (req, res) => {
   });
 });
 
+// 402index.io domain-ownership proof: the SHA-256 hash returned by
+// POST https://402index.io/api/v1/claim for this host.
+app.get("/.well-known/402index-verify.txt", (_req, res) => {
+  res.type("text/plain").send("01fe7636199d2363e832efecc931469bd79d764a9e5b3c914621b3e45fd05b46");
+});
+
 app.get("/v1/rules", (_req, res) => {
   res.json({
     rules: RULES.map((r) => ({ id: r.id, level: r.level, why: r.why })),
