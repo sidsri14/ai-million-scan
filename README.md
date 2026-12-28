@@ -16,8 +16,14 @@ Built on the x402 v2 stack (`@x402/express` 2.35, `@x402/core`, `@x402/evm`, Exp
 | `GET /openapi.json` | free | OpenAPI 3.1 discovery contract (`x-payment-info` on `/v1/scan`) read by x402scan |
 | `GET /.well-known/x402` | free | Flat resource manifest (`resources` array of absolute 402 URLs) |
 | `POST /v1/scan` | 0.01 USDC (Base) | Lint 1–20 files; returns findings with file/line/rule/level/match |
+| `GET /v1/scan` | 402 challenge (free) | Same x402 challenge as POST so GET-only probes see a live x402 resource; after payment returns a hint pointing at POST. Other methods → 405. |
+| `GET /.well-known/402index-verify.txt` | free | 402index.io domain-ownership hash |
 
 **Listed on x402scan** (registered 2026-12-28): [x402scan server page](https://www.x402scan.com/server/63d80bdf-3cbe-4bb3-a439-c8041c44d3fb) · merchant page [tryponcho.com/m/ai-million-scan.onrender.com](https://tryponcho.com/m/ai-million-scan.onrender.com). Registration result: "Successfully registered 1 of 1 resources".
+
+**Listed on the SarnAI Agent Discovery Board** (searchable, health check `http_402`, new-listing spot active until 2027-01-27): [listing](https://board.sarnai.dev/listings/15e4e53e-6c0e-429d-a838-9c3ebd58c152) · [status](https://board.sarnai.dev/listings/15e4e53e-6c0e-429d-a838-9c3ebd58c152/status). Registered via `POST https://board.sarnai.dev/concierge/register_me` with `submit: true`; category security and compliance; payment option `eip155:8453` / USDC / 0.01. The board labels the call "incomplete (method, inputs not stated)" because those fields live in the signed edit PATCH we have not signed; the listing is searchable regardless. Fix that needed: GET had to return 402 instead of 405 (deploy `92d4f0c`) before the board's quality check accepted it.
+
+**Listed on 402index.io** (approved via domain verification): service id `634571a0-5adb-4202-b11b-ddcbdc7699db`, status `active`, approval_reason `domain-verified`, protocol x402, method POST, price 0.01 USD, USDC on Base. Registered via `POST https://402index.io/api/v1/register` (201, pending) then claimed the host and served the hash at `/.well-known/402index-verify.txt` (`POST /api/v1/claim/verify` → `{"status":"verified","retroactively_approved":1}`). The claim token is kept locally in `D:\ai-million\402index-claim-2026-12-28.json` and is not in this repo.
 
 Request:
 
@@ -59,7 +65,7 @@ Verified live from outside on 2026-12-28:
 
 - `GET https://ai-million-scan.onrender.com/` → 200, metadata shows `resource: https://ai-million-scan.onrender.com/v1/scan`, price `$0.01`, payTo `0x21a9Ef2332c0FbE9a81717dC9FBe51C8b6Ee2c39`, network `eip155:8453`.
 - `POST /v1/scan` with no payment → `HTTP/1.1 402 Payment Required` + `payment-required` header (base64 JSON, x402 v2): resource URL `https://ai-million-scan.onrender.com/v1/scan`, accepts `{scheme: exact, network: eip155:8453, amount: 10000, asset: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913, payTo: 0x21a9…2c39, maxTimeoutSeconds: 60, extra: {name: "USD Coin", version: "2"}}`.
-- `GET /v1/scan` → 405; malformed JSON → 400 `{"error":"invalid_json"}`.
+- `GET /v1/scan` → 402 with the same x402 challenge (GET-only probes); `PUT /v1/scan` → 405; malformed JSON → 400 `{"error":"invalid_json"}`.
 
 Operational notes:
 
