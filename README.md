@@ -33,6 +33,10 @@ Built on the x402 v2 stack (`@x402/express` 2.35, `@x402/core`, `@x402/evm`, Exp
 
 **Bazaar discovery extension** declared on `POST /v1/scan` (deploy `55d842f`): the 402 challenge now carries `extensions.bazaar` with `info.input` (method POST, bodyType json, example body), `info.output` (json example) and `schema` (input/output JSON Schema). Facilitators that catalogue on settlement (Coinbase Bazaar / agentic.market, PayAI's catalog) can index the route from it. PayAI's `/discovery/listing-status?resource=…` returned 404 "No catalog row or recent write outcome exists" before any settled payment — a paid call is what creates that row.
 
+**Coinbase Agentic Market validator — passed** (2026-12-28, no API key): `POST https://api.cdp.coinbase.com/platform/v2/x402/validate` with `{"resource":"https://ai-million-scan.onrender.com/v1/scan","method":"POST"}` returned `valid: true`, `simulation: {"outcome":"accepted"}`, and all preflight checks `passed: true` (url_valid, url_https, endpoint_reachable, returns_402, valid_json, x402_version 2, PAYMENT-REQUIRED header, has_accepts 1, scheme exact, network eip155:8453, asset USDC, amount 10000 ≥ 1000 minimum, payTo, maxTimeoutSeconds, has_resource, has_bazaar_extension, bazaar.info, input.method POST matches probe, output example, schema parse). Validation alone does not publish: the remaining gate is **one paid call settled through the CDP Facilitator**, which needs `CDP_API_KEY_ID` / `CDP_API_KEY_SECRET` on the server (not present — operator step, cdp.coinbase.com). PayAI is the facilitator today.
+
+**Agent402 router can already pay this route** (index read 2026-12-28): the listing shows `executeVia: {tool: "route-execute-plus", price: "$0.05", underlyingPriceUsd: 0.01, resaleMarginUsd: 0.04}`, `executeViaCallableNow: true`, `executeViaLane: "unproven"`, `routerDispatchReason: "settlement_required"` (settlement history floor not yet met; unproven tier ceiling $0.05 covers this route), paywall live-402 at 2026-12-28T15:50:08Z. If an agent buys through Agent402's router, the router pays the seller wallet 0.01 USDC.
+
 Request:
 
 ```json
