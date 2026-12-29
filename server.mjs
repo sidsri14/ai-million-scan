@@ -300,20 +300,28 @@ const paywall = paymentMiddleware(
   resourceServer,
 );
 
-// Trusted reseller path (API.market): it forwards buyer calls with a shared
-// header configured on its API source and bills the buyer itself. When
-// API_MARKET_SECRET is set and the header matches, the x402 paywall is skipped.
+// Trusted reseller paths. API.market forwards buyer calls with a shared header
+// configured on its API source; RapidAPI forwards with X-RapidAPI-Proxy-Secret.
+// Both bill the buyer themselves, so a matching header skips the x402 paywall.
 const API_MARKET_SECRET = process.env.API_MARKET_SECRET || "";
+const RAPIDAPI_PROXY_SECRET = process.env.RAPIDAPI_PROXY_SECRET || "";
 
-function isReseller(req) {
-  if (!API_MARKET_SECRET) return false;
-  const a = Buffer.from(req.get("x-api-market-secret") || "");
-  const b = Buffer.from(API_MARKET_SECRET);
+function secretMatches(provided, secret) {
+  if (!secret) return false;
+  const a = Buffer.from(provided || "");
+  const b = Buffer.from(secret);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// Name of the trusted reseller for this request, or null for the x402 path.
+function resellerVia(req) {
+  if (secretMatches(req.get("x-api-market-secret"), API_MARKET_SECRET)) return "api.market";
+  if (secretMatches(req.get("x-rapidapi-proxy-secret"), RAPIDAPI_PROXY_SECRET)) return "rapidapi";
+  return null;
+}
+
 app.use((req, res, next) => {
-  if (isReseller(req)) return next();
+  if (resellerVia(req)) return next();
   return paywall(req, res, next);
 });
 
@@ -323,7 +331,7 @@ app.post("/v1/scan", (req, res) => {
   const check = validateRequest(req.body);
   if (!check.ok) return res.status(400).json({ error: "invalid_request", detail: check.error });
   const result = scanFiles(check.files);
-  return res.json({ ...result, paid_by: req.payer ?? null, via: isReseller(req) ? "api.market" : "x402" });
+  return res.json({ ...result, paid_by: req.payer ?? null, via: resellerVia(req) ?? "x402" });
 });
 
 app.get("/v1/scan", (req, res) => {
@@ -331,7 +339,7 @@ app.get("/v1/scan", (req, res) => {
   res.json({
     ...result,
     paid_by: req.payer ?? null,
-    via: isReseller(req) ? "api.market" : "x402",
+    via: resellerVia(req) ?? "x402",
     note: "GET /v1/scan has no input: it scans the documented example SKILL.md. POST /v1/scan with {\"text\":\"...\"} or {\"files\":[{\"name\":\"SKILL.md\",\"text\":\"...\"}]} to scan your own files.",
   });
 });
