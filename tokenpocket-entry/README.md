@@ -30,10 +30,18 @@ Sources (all posts carry `@TokenPocket_TP`, `#TokenPocket`, `#StablecoinWallet` 
 - https://www.tokenpocket.pro/en/blog/how-to-claim-tron-transfer-subsidy
 - https://www.tokenpocket.pro/
 
+## Submission status
+
+- Submitted on Superteam Earn listing `tokenpocket-holiday-creator-challenge` using 1 credit (2026-12-29).
+- Confirmation shown: **"Submission Received!"** (`screenshots/submission-received.png`).
+- Listing page now shows **Edit Submission** (`screenshots/submitted-listing.png`); the saved modal contains the thread link, tweet link and the full description below.
+- Deadline: 2027-01-04 23:59 (UTC+8); winner announcement 2027-01-08.
+
 ## Screenshots
 
 - `screenshots/thread-top.png` — full thread opener on X (text + cover infographic + view count)
 - `screenshots/post-1.png` … `screenshots/post-7.png` — each post on X (text, attached media/link, timestamp)
+- `screenshots/submission-received.png`, `screenshots/submitted-listing.png` — Superteam Earn submission confirmation
 
 ## Original infographics
 
