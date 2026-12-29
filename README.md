@@ -112,7 +112,8 @@ Env: `PORT` (default 3000), `MERCHANT_ADDRESS` (default the wallet above), `PUBL
 
 ## Deployed — LIVE
 
-- **URL:** https://ai-million-scan.onrender.com
+- **Own-domain endpoint (2026-12-29):** `https://stackintercept.com/v1/scan` — the Vercel project `landing` (which serves the owned domain stackintercept.com from the `landing/` folder of `sidsri14/stack-intercept`) now proxies `/v1/scan`, `/v1/rules`, `/openapi.json`, `/.well-known/x402` and `/health` to the Render service (commit `2b8ea45` on `stack-intercept` master was pushed but Vercel's Git auto-deploy is not connected; deployed via `vercel deploy --prod` with a 1-day token). Verified: `POST https://stackintercept.com/v1/scan` unpaid → `HTTP 402` + `payment-required`; `GET /health` → `{"ok":true}`; `GET /openapi.json` → servers `https://stackintercept.com`; `GET /.well-known/x402` → resources `["https://stackintercept.com/v1/scan"]`; with the API.market secret header the proxy path returns 200 JSON too. The 402 challenge's `resource.url` still names the Render host because Vercel's rewrite replaces the Host header; the endpoint URL itself is on the owned domain.
+- **Render URL:** https://ai-million-scan.onrender.com
 - **Repo:** https://github.com/sidsri14/ai-million-scan (public)
 - **Host:** Render free web service `ai-million-scan`, Docker runtime, Ohio (US East), free instance (0.1 CPU / 512 MB).
 - **Live since:** 2026-12-28 19:33 IST (commit `52de529`); 19:35 IST (`bb1fb0d`, https resource URLs); 19:37 IST (`b485bbc`, x402 manifest); 19:39 IST (`a2be433`, OpenAPI); 21:06 IST (`92d4f0c`, GET /v1/scan → 402); 21:08 IST (`1fd278b`, 402index verify file); 21:15 IST (`55d842f`, Bazaar discovery extension).
