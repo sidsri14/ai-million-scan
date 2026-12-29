@@ -8,15 +8,15 @@
 
 | # | Post | Views* |
 |---|---|---|
-| 1 | https://x.com/SidSri0228/status/2137933749010809136 | 7 |
-| 2 | https://x.com/SidSri0228/status/2137934041580253389 | 9 |
-| 3 | https://x.com/SidSri0228/status/2137934230537797884 | 9 |
-| 4 | https://x.com/SidSri0228/status/2137934404349792653 | 10 |
-| 5 | https://x.com/SidSri0228/status/2137934910480593314 | 9 |
-| 6 | https://x.com/SidSri0228/status/2137935086104518774 | 9 |
-| 7 | https://x.com/SidSri0228/status/2137935229428134110 | 9 |
+| 1 | https://x.com/SidSri0228/status/2137933749010809136 | 11 |
+| 2 | https://x.com/SidSri0228/status/2137934041580253389 | 13 |
+| 3 | https://x.com/SidSri0228/status/2137934230537797884 | 14 |
+| 4 | https://x.com/SidSri0228/status/2137934404349792653 | 14 |
+| 5 | https://x.com/SidSri0228/status/2137934910480593314 | 14 |
+| 6 | https://x.com/SidSri0228/status/2137935086104518774 | 13 |
+| 7 | https://x.com/SidSri0228/status/2137935229428134110 | 11 |
 
-\* Views snapshot taken at submission time (2026-12-29 ~21:05 IST). Combined views: **62** at snapshot; posts remain public through the winner announcement.
+\* Views snapshot taken at submission time (2026-12-29 ~21:10 IST). Combined views: **90** at snapshot; posts remain public through the winner announcement.
 
 ## Coverage of the three required topics
 
