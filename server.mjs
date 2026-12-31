@@ -286,6 +286,8 @@ const paywall = paymentMiddleware(
       accepts: scanAccepts(),
       description: "Scan agent instruction files for prompt injection, exfiltration and hidden-Unicode patterns",
       mimeType: "application/json",
+      serviceName: "Agent Skill Scan",
+      tags: ["security", "agent-skills", "prompt-injection", "mcp", "x402"],
       extensions: scanBazaar(),
     },
     // GET has no input: it scans the documented example file. It exists so
@@ -295,6 +297,8 @@ const paywall = paymentMiddleware(
       accepts: scanAccepts(),
       description: "Scan the documented example instruction file; POST /v1/scan with a JSON body to scan your own files",
       mimeType: "application/json",
+      serviceName: "Agent Skill Scan",
+      tags: ["security", "agent-skills", "prompt-injection", "mcp", "x402"],
     },
   },
   resourceServer,
