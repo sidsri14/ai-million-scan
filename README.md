@@ -149,3 +149,15 @@ Operational notes:
 | `test/scan.test.mjs` | 6 unit tests, no network |
 | `Dockerfile` | Node 24 Alpine image, `node server.mjs` |
 | `.env.example` | `MERCHANT_ADDRESS`, `PORT`, `PUBLIC_URL` |
+
+## Live paid endpoints (updated 2027-01-01 20:12 IST)
+
+Canonical host https://stackintercept.com (proxied to Render `ai-million-scan`); Render live commit `02c70bd`, Vercel landing commit `2f2de3e`.
+
+| Endpoint (POST + GET) | Price | Input | Purpose |
+|---|---|---|---|
+| `https://stackintercept.com/v1/scan` | $0.01 USDC on Base | `{"text"}` or `{"files":[{name,text}]}` | Scan agent instruction files (SKILL.md, AGENTS.md, MCP manifests) for prompt injection, remote exec, credential access, exfiltration, hidden Unicode; adds verdict/risk_score |
+| `https://stackintercept.com/v1/audit-mcp` | $0.02 USDC on Base | `{"mcpServers":{...},"tools":[...]}` or `{"text":"<json>"}` | Audit MCP configs / tools-list for tool poisoning, hardcoded secrets, unpinned packages, dangerous args, token tax |
+| `https://stackintercept.com/v1/audit-pqc` | $0.02 USDC on Base | `{"files":[{name,text}]}` or `{"text"}` | Post-quantum readiness (NIST FIPS 203/204/205 & CNSA 2.0): vulnerable RSA/ECC/DH/Ed25519, weak hashes, ML-KEM/ML-DSA/SLH-DSA adoption, CBOM |
+
+`GET /.well-known/x402` lists all three resources with accepts; `GET /openapi.json` documents all three paths with `x-payment-info` ($0.01/$0.02). Registered: PayAI (scan), x402directory (scan), x402dash (all 3 verified), PayAPI Market (3 pending review: onrender scan c24e644c, stackintercept scan 258b6d09, audit-mcp 3374ffb7; audit-pqc blocked by wallet 3-pending cap until one goes live), x402-list.com (pending review, endpoints POST/GET /v1/scan — probe ok).
