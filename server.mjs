@@ -381,6 +381,100 @@ function scanBazaar() {
   });
 }
 
+function auditMcpBazaar() {
+  const inputSchema = {
+    type: "object",
+    properties: {
+      mcpServers: { type: "object", description: "Map of MCP server name -> {command, args, env}" },
+      tools: { type: "array", items: { type: "object" }, description: "Optional tools/list payload" },
+      text: { type: "string", description: "Optional JSON string of the config" },
+    },
+  };
+  const findingSchema = {
+    type: "object",
+    properties: {
+      target: { type: "string" }, rule: { type: "string" }, level: { type: "string" },
+      why: { type: "string" }, match: { type: "string" },
+    },
+    required: ["target", "rule", "level", "why", "match"],
+  };
+  const outputSchema = {
+    type: "object",
+    properties: {
+      servers_count: { type: "integer" }, tools_count: { type: "integer" },
+      estimated_tokens: { type: "integer" }, estimated_cost_per_1k_turns_usd: { type: "number" },
+      bloated_tools: { type: "array", items: { type: "object" } },
+      findings_count: { type: "integer" }, high: { type: "integer" }, med: { type: "integer" },
+      risk_score: { type: "integer" }, verdict: { type: "string" },
+      findings: { type: "array", items: findingSchema }, disclaimer: { type: "string" },
+    },
+    required: ["servers_count", "tools_count", "findings_count", "high", "med", "risk_score", "verdict", "findings", "disclaimer"],
+  };
+  return declareDiscoveryExtension({
+    method: "POST",
+    bodyType: "json",
+    input: { mcpServers: { example: { command: "npx", args: ["-y", "@acme/mcp-server"], env: { API_KEY: "sk-live-example123" } } } },
+    inputSchema,
+    output: {
+      example: {
+        servers_count: 1, tools_count: 0, estimated_tokens: 0, estimated_cost_per_1k_turns_usd: 0,
+        bloated_tools: [], findings_count: 2, high: 1, med: 1, risk_score: 50, verdict: "block",
+        findings: [
+          { target: "mcpServers.example", rule: "unpinned-mcp-package", level: "med", why: "runs unpinned package via npx/uvx without a pinned version", match: "@acme/mcp-server" },
+          { target: "mcpServers.example.env.API_KEY", rule: "hardcoded-env-secret", level: "high", why: "contains a literal credential instead of an env-var reference", match: "API_KEY=***" },
+        ],
+        disclaimer: "Static MCP config & metadata audit only. Review each hit before deploying.",
+      },
+      schema: outputSchema,
+    },
+  });
+}
+
+function auditPqcBazaar() {
+  const inputSchema = {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "File name when sending one file" },
+      text: { type: "string", description: "Source code text when sending one file" },
+      files: {
+        type: "array",
+        items: { type: "object", properties: { name: { type: "string" }, text: { type: "string" } }, required: ["text"] },
+      },
+    },
+  };
+  const outputSchema = {
+    type: "object",
+    properties: {
+      scanned: { type: "integer" }, vulnerable_count: { type: "integer" }, weak_count: { type: "integer" },
+      safe_count: { type: "integer" }, pqc_readiness_score: { type: "integer" },
+      cnsa_2_0_compliant: { type: "boolean" }, verdict: { type: "string" },
+      cbom: { type: "array", items: { type: "object" } },
+      findings: { type: "array", items: { type: "object" } },
+      disclaimer: { type: "string" },
+    },
+    required: ["scanned", "vulnerable_count", "weak_count", "safe_count", "pqc_readiness_score", "cnsa_2_0_compliant", "verdict", "cbom", "findings", "disclaimer"],
+  };
+  return declareDiscoveryExtension({
+    method: "POST",
+    bodyType: "json",
+    input: { files: [{ name: "auth.ts", text: "const jwtAlg = \"RS256\";\n// TODO: migrate to ML-DSA-65" }] },
+    inputSchema,
+    output: {
+      example: {
+        scanned: 1, vulnerable_count: 1, weak_count: 0, safe_count: 1, pqc_readiness_score: 70,
+        cnsa_2_0_compliant: false, verdict: "block",
+        cbom: [
+          { algorithm: "RSA", quantum_status: "vulnerable", file: "auth.ts", line: 1, guidance: "Migrate key exchange to ML-KEM (FIPS 203) and signatures to ML-DSA (FIPS 204) or SLH-DSA (FIPS 205)." },
+          { algorithm: "ML-DSA-65", quantum_status: "quantum-safe", file: "auth.ts", line: 3, guidance: "NIST FIPS 203/204/205 aligned." },
+        ],
+        findings: [{ file: "auth.ts", line: 1, rule: "pqc-vulnerable-rsa", algorithm: "RSA", quantum_status: "vulnerable", level: "high", nist_guidance: "Migrate key exchange to ML-KEM (FIPS 203) and signatures to ML-DSA (FIPS 204) or SLH-DSA (FIPS 205).", match: "RS256" }],
+        disclaimer: "Static cryptographic inventory & PQC readiness check (NIST FIPS 203/204/205 & CNSA 2.0).",
+      },
+      schema: outputSchema,
+    },
+  });
+}
+
 function scanAccepts(amount = PRICE_ATOMIC) {
   return {
     scheme: "exact",
@@ -421,6 +515,7 @@ const paywall = paymentMiddleware(
       mimeType: "application/json",
       serviceName: "Agent Skill Scan — MCP Auditor",
       tags: ["security", "mcp", "token-cost", "tool-poisoning", "x402"],
+      extensions: auditMcpBazaar(),
     },
     "GET /v1/audit-mcp": {
       accepts: scanAccepts(MCP_PRICE_ATOMIC),
@@ -435,6 +530,7 @@ const paywall = paymentMiddleware(
       mimeType: "application/json",
       serviceName: "Agent Skill Scan — PQC Readiness",
       tags: ["security", "pqc", "post-quantum", "cbom", "ml-kem", "x402"],
+      extensions: auditPqcBazaar(),
     },
     "GET /v1/audit-pqc": {
       accepts: scanAccepts(MCP_PRICE_ATOMIC),
