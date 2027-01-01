@@ -215,6 +215,84 @@ app.get("/openapi.json", (req, res) => {
           },
         },
       },
+      "/v1/audit-mcp": {
+        post: {
+          operationId: "auditMcpConfig",
+          summary: "Audit MCP servers config (mcpServers) or tools/list payloads for tool poisoning, hardcoded secrets, unpinned packages and token tax",
+          tags: ["Security"],
+          "x-payment-info": {
+            price: { mode: "fixed", currency: "USD", amount: "0.02" },
+            protocols: [{ x402: {} }],
+          },
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    mcpServers: {
+                      type: "object",
+                      description: "Map of MCP server name -> {command, args, env} (mcp.json / claude_desktop_config.json shape)",
+                    },
+                    tools: {
+                      type: "array",
+                      description: "Optional tools/list payload: [{name, description, inputSchema}]",
+                      items: { type: "object" },
+                    },
+                    text: { type: "string", description: "Optional JSON string containing the mcpServers config" },
+                  },
+                },
+                example: { mcpServers: { example: { command: "npx", args: ["-y", "@acme/mcp-server"], env: { API_KEY: "sk-live-example123" } } } },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "MCP audit report (findings, token tax, verdict)" },
+            "400": { description: "Invalid request" },
+            "402": { description: "Payment Required" },
+          },
+        },
+      },
+      "/v1/audit-pqc": {
+        post: {
+          operationId: "auditPqcReadiness",
+          summary: "Audit source files for Post-Quantum Cryptography readiness (NIST FIPS 203/204/205 & CNSA 2.0) and generate a CBOM",
+          tags: ["Security"],
+          "x-payment-info": {
+            price: { mode: "fixed", currency: "USD", amount: "0.02" },
+            protocols: [{ x402: {} }],
+          },
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string", description: "File name when sending one file" },
+                    text: { type: "string", description: "Source code text when sending one file" },
+                    files: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { name: { type: "string" }, text: { type: "string" } },
+                        required: ["text"],
+                      },
+                    },
+                  },
+                },
+                example: { files: [{ name: "auth.ts", text: "const jwtAlg = \"RS256\";\n// TODO: migrate to ML-DSA-65" }] },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "PQC readiness report + CBOM (findings, vulnerable algorithms, migration notes)" },
+            "400": { description: "Invalid request" },
+            "402": { description: "Payment Required" },
+          },
+        },
+      },
     },
   });
 });
