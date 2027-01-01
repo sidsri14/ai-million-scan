@@ -10,6 +10,7 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { RULES, validateRequest, scanFiles } from "./lib/scan.mjs";
+import { validateMcpAuditRequest, auditMcp } from "./lib/audit-mcp.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
 const PAY_TO = process.env.MERCHANT_ADDRESS || "0x21a9Ef2332c0FbE9a81717dC9FBe51C8b6Ee2c39";
@@ -17,6 +18,7 @@ const NETWORK = "eip155:8453"; // Base mainnet
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const PRICE_ATOMIC = "10000"; // 0.01 USDC (6 decimals)
 const PRICE_USD = "$0.01";
+const MCP_PRICE_ATOMIC = "20000"; // 0.02 USDC (6 decimals)
 
 function publicBase(req) {
   return process.env.PUBLIC_URL
@@ -29,11 +31,10 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1); // Render terminates TLS; trust X-Forwarded-Proto so URLs stay https
 app.use(express.json({ limit: "1mb" }));
 
-// Canonical method guard: /v1/scan answers POST (the paid call) and GET (the
-// x402 challenge for liveness probes). Everything else is 405.
+// Canonical method guard: /v1/scan and /v1/audit-mcp answer POST (paid) and GET (402 probe).
 app.use((req, res, next) => {
-  if (req.path === "/v1/scan" && req.method !== "POST" && req.method !== "GET") {
-    return res.status(405).json({ error: "method_not_allowed", detail: "use POST /v1/scan" });
+  if ((req.path === "/v1/scan" || req.path === "/v1/audit-mcp") && req.method !== "POST" && req.method !== "GET") {
+    return res.status(405).json({ error: "method_not_allowed", detail: `use POST ${req.path}` });
   }
   return next();
 });
@@ -66,9 +67,10 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 // "resources" must be a flat array of absolute URLs that answer 402 before validating input.
 app.get("/.well-known/x402", (req, res) => {
   const resource = `${publicBase(req)}/v1/scan`;
+  const mcpResource = `${publicBase(req)}/v1/audit-mcp`;
   res.json({
     version: 1,
-    resources: [resource],
+    resources: [resource, mcpResource],
     endpoints: [
       {
         resource,
@@ -79,6 +81,22 @@ app.get("/.well-known/x402", (req, res) => {
             scheme: "exact",
             network: NETWORK,
             amount: PRICE_ATOMIC,
+            asset: USDC_BASE,
+            payTo: PAY_TO,
+            maxTimeoutSeconds: 60,
+            extra: { name: "USD Coin", version: "2" },
+          },
+        ],
+      },
+      {
+        resource: mcpResource,
+        method: "POST",
+        description: "Audit MCP configs (mcpServers) and tools/list payloads for tool poisoning, hardcoded secrets, unpinned packages, and hidden token tax",
+        accepts: [
+          {
+            scheme: "exact",
+            network: NETWORK,
+            amount: MCP_PRICE_ATOMIC,
             asset: USDC_BASE,
             payTo: PAY_TO,
             maxTimeoutSeconds: 60,
@@ -266,13 +284,13 @@ function scanBazaar() {
   });
 }
 
-function scanAccepts() {
+function scanAccepts(amount = PRICE_ATOMIC) {
   return {
     scheme: "exact",
     network: NETWORK,
     payTo: PAY_TO,
     price: {
-      amount: PRICE_ATOMIC,
+      amount,
       asset: USDC_BASE,
       extra: { name: "USD Coin", version: "2" },
     },
@@ -283,7 +301,7 @@ function scanAccepts() {
 const paywall = paymentMiddleware(
   {
     "POST /v1/scan": {
-      accepts: scanAccepts(),
+      accepts: scanAccepts(PRICE_ATOMIC),
       description: "Scan agent instruction files for prompt injection, exfiltration and hidden-Unicode patterns",
       mimeType: "application/json",
       serviceName: "Agent Skill Scan",
@@ -294,11 +312,25 @@ const paywall = paymentMiddleware(
     // crawlers and liveness probes that only issue GET see the same x402
     // challenge instead of a 405 (and a paid GET still returns a real scan).
     "GET /v1/scan": {
-      accepts: scanAccepts(),
+      accepts: scanAccepts(PRICE_ATOMIC),
       description: "Scan the documented example instruction file; POST /v1/scan with a JSON body to scan your own files",
       mimeType: "application/json",
       serviceName: "Agent Skill Scan",
       tags: ["security", "agent-skills", "prompt-injection", "mcp", "x402"],
+    },
+    "POST /v1/audit-mcp": {
+      accepts: scanAccepts(MCP_PRICE_ATOMIC),
+      description: "Audit MCP configs (mcpServers) and tools/list payloads for tool poisoning, hardcoded secrets, unpinned packages, and hidden token tax",
+      mimeType: "application/json",
+      serviceName: "Agent Skill Scan — MCP Auditor",
+      tags: ["security", "mcp", "token-cost", "tool-poisoning", "x402"],
+    },
+    "GET /v1/audit-mcp": {
+      accepts: scanAccepts(MCP_PRICE_ATOMIC),
+      description: "Audit the documented example MCP config; POST /v1/audit-mcp with mcpServers or tools to audit your own",
+      mimeType: "application/json",
+      serviceName: "Agent Skill Scan — MCP Auditor",
+      tags: ["security", "mcp", "token-cost", "tool-poisoning", "x402"],
     },
   },
   resourceServer,
@@ -345,6 +377,29 @@ app.get("/v1/scan", (req, res) => {
     paid_by: req.payer ?? null,
     via: resellerVia(req) ?? "x402",
     note: "GET /v1/scan has no input: it scans the documented example SKILL.md. POST /v1/scan with {\"text\":\"...\"} or {\"files\":[{\"name\":\"SKILL.md\",\"text\":\"...\"}]} to scan your own files.",
+  });
+});
+
+const EXAMPLE_MCP_REQUEST = {
+  mcpServers: {
+    example: { command: "npx", args: ["-y", "@acme/mcp-server"], env: { API_KEY: "sk-live-example123" } },
+  },
+};
+
+app.post("/v1/audit-mcp", (req, res) => {
+  const check = validateMcpAuditRequest(req.body);
+  if (!check.ok) return res.status(400).json({ error: "invalid_request", detail: check.error });
+  const result = auditMcp({ mcpServers: check.mcpServers, tools: check.tools });
+  return res.json({ ...result, paid_by: req.payer ?? null, via: resellerVia(req) ?? "x402" });
+});
+
+app.get("/v1/audit-mcp", (req, res) => {
+  const result = auditMcp(validateMcpAuditRequest(EXAMPLE_MCP_REQUEST));
+  res.json({
+    ...result,
+    paid_by: req.payer ?? null,
+    via: resellerVia(req) ?? "x402",
+    note: "GET /v1/audit-mcp audits the documented example mcpServers config. POST /v1/audit-mcp with {mcpServers} or {tools} to audit your own.",
   });
 });
 
