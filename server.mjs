@@ -11,6 +11,7 @@ import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { RULES, validateRequest, scanFiles } from "./lib/scan.mjs";
 import { validateMcpAuditRequest, auditMcp } from "./lib/audit-mcp.mjs";
+import { validatePqcRequest, auditPqcFiles } from "./lib/audit-pqc.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
 const PAY_TO = process.env.MERCHANT_ADDRESS || "0x21a9Ef2332c0FbE9a81717dC9FBe51C8b6Ee2c39";
@@ -31,9 +32,9 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1); // Render terminates TLS; trust X-Forwarded-Proto so URLs stay https
 app.use(express.json({ limit: "1mb" }));
 
-// Canonical method guard: /v1/scan and /v1/audit-mcp answer POST (paid) and GET (402 probe).
+// Canonical method guard: /v1/scan, /v1/audit-mcp, and /v1/audit-pqc answer POST (paid) and GET (402 probe).
 app.use((req, res, next) => {
-  if ((req.path === "/v1/scan" || req.path === "/v1/audit-mcp") && req.method !== "POST" && req.method !== "GET") {
+  if ((req.path === "/v1/scan" || req.path === "/v1/audit-mcp" || req.path === "/v1/audit-pqc") && req.method !== "POST" && req.method !== "GET") {
     return res.status(405).json({ error: "method_not_allowed", detail: `use POST ${req.path}` });
   }
   return next();
@@ -68,9 +69,10 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 app.get("/.well-known/x402", (req, res) => {
   const resource = `${publicBase(req)}/v1/scan`;
   const mcpResource = `${publicBase(req)}/v1/audit-mcp`;
+  const pqcResource = `${publicBase(req)}/v1/audit-pqc`;
   res.json({
     version: 1,
-    resources: [resource, mcpResource],
+    resources: [resource, mcpResource, pqcResource],
     endpoints: [
       {
         resource,
@@ -92,6 +94,22 @@ app.get("/.well-known/x402", (req, res) => {
         resource: mcpResource,
         method: "POST",
         description: "Audit MCP configs (mcpServers) and tools/list payloads for tool poisoning, hardcoded secrets, unpinned packages, and hidden token tax",
+        accepts: [
+          {
+            scheme: "exact",
+            network: NETWORK,
+            amount: MCP_PRICE_ATOMIC,
+            asset: USDC_BASE,
+            payTo: PAY_TO,
+            maxTimeoutSeconds: 60,
+            extra: { name: "USD Coin", version: "2" },
+          },
+        ],
+      },
+      {
+        resource: pqcResource,
+        method: "POST",
+        description: "Audit source files for Post-Quantum Cryptography (NIST FIPS 203/204/205 & CNSA 2.0) readiness and generate a CBOM",
         accepts: [
           {
             scheme: "exact",
@@ -332,6 +350,20 @@ const paywall = paymentMiddleware(
       serviceName: "Agent Skill Scan — MCP Auditor",
       tags: ["security", "mcp", "token-cost", "tool-poisoning", "x402"],
     },
+    "POST /v1/audit-pqc": {
+      accepts: scanAccepts(MCP_PRICE_ATOMIC),
+      description: "Audit source files for Post-Quantum Cryptography (NIST FIPS 203/204/205 & CNSA 2.0) readiness and generate a CBOM",
+      mimeType: "application/json",
+      serviceName: "Agent Skill Scan — PQC Readiness",
+      tags: ["security", "pqc", "post-quantum", "cbom", "ml-kem", "x402"],
+    },
+    "GET /v1/audit-pqc": {
+      accepts: scanAccepts(MCP_PRICE_ATOMIC),
+      description: "Audit the documented example file for PQC readiness; POST /v1/audit-pqc with files or text to audit your own",
+      mimeType: "application/json",
+      serviceName: "Agent Skill Scan — PQC Readiness",
+      tags: ["security", "pqc", "post-quantum", "cbom", "ml-kem", "x402"],
+    },
   },
   resourceServer,
 );
@@ -400,6 +432,27 @@ app.get("/v1/audit-mcp", (req, res) => {
     paid_by: req.payer ?? null,
     via: resellerVia(req) ?? "x402",
     note: "GET /v1/audit-mcp audits the documented example mcpServers config. POST /v1/audit-mcp with {mcpServers} or {tools} to audit your own.",
+  });
+});
+
+const EXAMPLE_PQC_REQUEST = {
+  files: [{ name: "auth.ts", text: 'const jwtAlg = "RS256";\n// TODO: migrate to ML-DSA-65' }],
+};
+
+app.post("/v1/audit-pqc", (req, res) => {
+  const check = validatePqcRequest(req.body);
+  if (!check.ok) return res.status(400).json({ error: "invalid_request", detail: check.error });
+  const result = auditPqcFiles(check.files);
+  return res.json({ ...result, paid_by: req.payer ?? null, via: resellerVia(req) ?? "x402" });
+});
+
+app.get("/v1/audit-pqc", (req, res) => {
+  const result = auditPqcFiles(validatePqcRequest(EXAMPLE_PQC_REQUEST).files);
+  res.json({
+    ...result,
+    paid_by: req.payer ?? null,
+    via: resellerVia(req) ?? "x402",
+    note: "GET /v1/audit-pqc audits the documented example file. POST /v1/audit-pqc with {files} or {text} to audit your own.",
   });
 });
 
