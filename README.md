@@ -146,9 +146,21 @@ Operational notes:
 |---|---|
 | `server.mjs` | Express app, x402 middleware, routes, JSON error handler |
 | `lib/scan.mjs` | Pure rules + `scanText`, `validateRequest`, `scanFiles` (rules mirror `sidsri14/agent-skill-lint`, MIT) |
-| `test/scan.test.mjs` | 6 unit tests, no network |
+| `lib/audit-mcp.mjs` | MCP config (`mcpServers`) & `tools/list` security + token-tax auditor |
+| `lib/audit-pqc.mjs` | Post-Quantum Cryptography (NIST FIPS 203/204/205 & CNSA 2.0) readiness & CBOM scanner |
+| `lib/mcp.mjs` | Streamable HTTP MCP JSON-RPC handler (`POST /mcp`, free `tools/list`, x402 `tools/call`) |
+| `bin/pqc-check.mjs` | Local CLI & CI gate (`node bin/pqc-check.mjs <dir> [--json] [--strict]`) |
+| `test/*.test.mjs` | 18 unit tests, no network |
 | `Dockerfile` | Node 24 Alpine image, `node server.mjs` |
 | `.env.example` | `MERCHANT_ADDRESS`, `PORT`, `PUBLIC_URL` |
+
+## Additional Endpoints & MCP Server (`2027-01-01`)
+
+- **`POST /v1/audit-mcp` ($0.02 USDC on Base):** Audits `mcpServers` configs and `tools/list` JSON for unpinned `npx`/`uvx` packages, hardcoded secrets in `env`, dangerous args, `<IMPORTANT>` tool poisoning, tool-name collisions, and hidden `tools/list` token tax.
+- **`POST /v1/audit-pqc` ($0.02 USDC on Base):** Audits source files for quantum-vulnerable RSA/ECDSA/Ed25519/DH, deprecated SHA-1/MD5/3DES, non-CNSA-2.0 AES-128, and NIST FIPS 203/204/205 (`ML-KEM`, `ML-DSA`, `SLH-DSA`) adoption, returning a CBOM and readiness score.
+- **`POST /mcp` (Streamable HTTP MCP, $0.01 USDC per `tools/call` on Base):** `initialize` and `tools/list` are free; exposes `scan_agent_skills`, `audit_mcp_config`, and `audit_pqc_readiness`.
+- **Interactive Browser Workbench:** `https://sidsri14.github.io/audit/`
+- **Maintainer Contact:** `sidsri1502@gmail.com` (`@sidsri14`)
 
 ## Live paid endpoints (updated 2027-01-01 20:12 IST)
 
