@@ -12,6 +12,7 @@ import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { RULES, validateRequest, scanFiles } from "./lib/scan.mjs";
 import { validateMcpAuditRequest, auditMcp } from "./lib/audit-mcp.mjs";
 import { validatePqcRequest, auditPqcFiles } from "./lib/audit-pqc.mjs";
+import { handleMcpRpc } from "./lib/mcp.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
 const PAY_TO = process.env.MERCHANT_ADDRESS || "0x21a9Ef2332c0FbE9a81717dC9FBe51C8b6Ee2c39";
@@ -442,6 +443,13 @@ const paywall = paymentMiddleware(
       serviceName: "Agent Skill Scan — PQC Readiness",
       tags: ["security", "pqc", "post-quantum", "cbom", "ml-kem", "x402"],
     },
+    "POST /mcp": {
+      accepts: scanAccepts(PRICE_ATOMIC),
+      description: "MCP Streamable HTTP tools/call endpoint (scan_agent_skills, audit_mcp_config, audit_pqc_readiness)",
+      mimeType: "application/json",
+      serviceName: "Agent Skill Scan MCP",
+      tags: ["mcp", "security", "pqc", "x402"],
+    },
   },
   resourceServer,
 );
@@ -468,6 +476,9 @@ function resellerVia(req) {
 
 app.use((req, res, next) => {
   if (resellerVia(req)) return next();
+  if (req.path === "/mcp" && req.method === "POST" && req.body?.method !== "tools/call") {
+    return next();
+  }
   return paywall(req, res, next);
 });
 
@@ -532,6 +543,11 @@ app.get("/v1/audit-pqc", (req, res) => {
     via: resellerVia(req) ?? "x402",
     note: "GET /v1/audit-pqc audits the documented example file. POST /v1/audit-pqc with {files} or {text} to audit your own.",
   });
+});
+
+app.post("/mcp", (req, res) => {
+  const { status, json } = handleMcpRpc(req.body);
+  return res.status(status).json(json);
 });
 
 app.use((_req, res) => res.status(404).json({ error: "not_found" }));
