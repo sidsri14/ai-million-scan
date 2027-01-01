@@ -546,6 +546,13 @@ const paywall = paymentMiddleware(
       serviceName: "Agent Skill Scan MCP",
       tags: ["mcp", "security", "pqc", "x402"],
     },
+    "GET /mcp": {
+      accepts: scanAccepts(PRICE_ATOMIC),
+      description: "MCP Streamable HTTP endpoint payment terms (POST JSON-RPC tools/call costs $0.01; initialize and tools/list are free)",
+      mimeType: "application/json",
+      serviceName: "Agent Skill Scan MCP",
+      tags: ["mcp", "security", "pqc", "x402"],
+    },
   },
   resourceServer,
 );
@@ -572,7 +579,7 @@ function resellerVia(req) {
 
 app.use((req, res, next) => {
   if (resellerVia(req)) return next();
-  if (req.path === "/mcp" && req.method === "POST" && req.body?.method !== "tools/call") {
+  if (req.path === "/mcp" && req.method === "POST" && typeof req.body?.method === "string" && req.body.method !== "tools/call") {
     return next();
   }
   return paywall(req, res, next);
